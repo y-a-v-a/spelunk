@@ -272,6 +272,28 @@ Conceptually `fn __test_name(): ()`.
 * `action` may be: `^expr`, `panic!`, an assignment line (`x! = ...`), or an expression line (`foo(a)`).
 * Only `^expr` and `panic!` terminate the function; assignment and expression actions fall through normally. There is no implicit return after a guard action.
 
+**Guard sequences with side effects**
+
+Guards can have side-effecting actions that fall through:
+
+```tau
+fn process(x:i32, debug!:bool): i32 =
+  # Guard with assignment action (side effect, falls through)
+  debug! ? debug! = false
+
+  # Guard with expression action (side effect, falls through)
+  x > 100 ? log_large_value(x)
+
+  # Guard with return (terminates)
+  x < 0 ? ^0
+
+  # All guards passed, continue
+  result:i32 = x * 2
+  ^result
+```
+
+Multiple guards can execute sequentially; each that matches performs its action and continues unless it returns or panics.
+
 5) Pipe-match:
 
 ```tau
@@ -293,6 +315,9 @@ Scrutinee evaluated once; arms must be exhaustive; first matching arm wins.
 * After an arm executes, control continues with the next line unless the action returns or panics.
 * Patterns must be exhaustive over the scrutinee type.
 * Pattern bindings introduce new variables local to that arm; duplicate variable names within a single pattern are forbidden.
+  * **Scoping**: Pattern variables are scoped to the arm's action only; they are not visible on subsequent lines after the match.
+  * If an arm does not return or panic, pattern variables go out of scope when the arm completes.
+  * Subsequent lines after the match cannot reference pattern variables from any arm.
 * `_` drops the matched value (moves-and-drops for Move types, copies-and-drops for Copy types).
 * After the match, the scrutinee binding is invalid for Move types.
 
@@ -313,9 +338,25 @@ Static checks (semantic, not grammar):
   * `Type.{ x:a, y:b }` record ctor
 * Calls: `f(a, b, c)` (args evaluated and moved/consumed left-to-right).
 * Field access: `p.x`.
-* Operators (left-assoc, low→high): `||`, `&&`, `== != < <= > >=`, `+ -`, `* /`. Unary `+ - !`.
-  * `||` and `&&` short-circuit: `a || b` evaluates `b` only if `a` is false; `a && b` evaluates `b` only if `a` is true.
-  * For Move-typed operands in other operators, evaluation order is left-to-right (operands are consumed in order).
+
+### Operator precedence and associativity
+
+All binary operators are left-associative. Precedence from lowest to highest:
+
+| Precedence | Operators | Associativity | Notes |
+|------------|-----------|---------------|-------|
+| 1 (lowest) | `\|\|` | left | Logical OR, short-circuits |
+| 2 | `&&` | left | Logical AND, short-circuits |
+| 3 | `==` `!=` | left | Equality |
+| 4 | `<` `<=` `>` `>=` | left | Relational comparison |
+| 5 | `+` `-` | left | Addition, subtraction |
+| 6 | `*` `/` | left | Multiplication, division |
+| 7 (highest) | unary `+` `-` `!` | right | Unary plus, minus, logical NOT |
+
+Evaluation notes:
+* `||` and `&&` short-circuit: `a || b` evaluates `b` only if `a` is false; `a && b` evaluates `b` only if `a` is true.
+* For Move-typed operands in other operators, evaluation order is left-to-right (operands are consumed in order).
+* Function calls `f()` and field access `.x` have higher precedence than all operators (bind tightest).
 
 ---
 
@@ -410,3 +451,37 @@ Tau-core encodes behavior, not intent. Priorities:
 * explicit control flow
 * strict typing and ownership
 * predictable transformations for tools and LLMs
+
+---
+
+## 11. Error reporting conventions
+
+Compile-time errors MUST follow a consistent, machine-readable format for tool interoperability.
+
+### Error format
+
+```
+<file>:<line>:<column>: error: <message>
+```
+
+Example:
+```
+math.tau:12:5: error: use-after-move: variable 'x' moved at line 10
+```
+
+### Error categories
+
+* **Parse errors**: syntax violations, malformed tokens
+* **Resolution errors**: unresolved imports, undefined names
+* **Type errors**: type mismatches, invalid operations
+* **Ownership errors**: use-after-move, invalid field access on Move types
+* **Exhaustiveness errors**: non-exhaustive match, missing return coverage
+* **Formatting errors**: non-canonical source (when using `--check-format`)
+
+### Error message guidelines
+
+* Errors are reported at the earliest detection point.
+* Each error includes file location (file, line, column) and a descriptive message.
+* Error messages SHOULD reference related locations (e.g., "moved at line 10").
+* Multiple errors MAY be reported in a single compilation; implementations SHOULD continue after first error to report as many issues as feasible.
+* Error output is written to stderr; successful compilation output (if any) to stdout.

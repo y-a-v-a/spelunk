@@ -80,13 +80,13 @@ Tasks extracted from REVIEW.md, ordered from simple/obvious to complex.
   - Copy/Move determined at instantiation
 
 ### 2.3 Control Flow Specification
-- [ ] Clarify pattern variable scoping beyond match (§5.1)
-  - What happens on lines after a match if they reference pattern vars?
-  - Are pattern variables scoped to the arm or beyond?
+- [x] Clarify pattern variable scoping beyond match (§5.1)
+  - Pattern variables scoped to arm's action only
+  - Not visible on subsequent lines after match
 
-- [ ] Add examples for guard sequences with side effects (§5.2)
-  - Show guards with expression/assignment actions
-  - Demonstrate fall-through behavior
+- [x] Add examples for guard sequences with side effects (§5.2)
+  - Added example with assignment and expression actions
+  - Demonstrated fall-through behavior
 
 - [ ] Document return coverage analysis algorithm (§5.3)
   - How does compiler prove exhaustiveness?
@@ -104,18 +104,18 @@ Tasks extracted from REVIEW.md, ordered from simple/obvious to complex.
   - How do you print for debugging?
   - What's in the language vs runtime?
 
-- [ ] Document error message format conventions (§11.3)
-  - Specify format for compile-time errors
-  - Consider tool interoperability
+- [x] Document error message format conventions (§11.3)
+  - Added section 11 with error format specification
+  - Defined error categories and reporting guidelines
 
 ### 2.5 Documentation Quality
 - [ ] Consolidate semantic rules into dedicated section (§13.1)
   - Gather scattered "Static checks" blocks
   - Create single reference for implementers
 
-- [ ] Add formal precedence table to spec (§13.2)
-  - Include all operators with precedence levels
-  - Document associativity explicitly
+- [x] Add formal precedence table to spec (§13.2)
+  - Added complete precedence table with 7 levels
+  - Documented associativity for all operators
 
 ### 2.6 String Operations Planning
 - [ ] Document string operations planned for v1 (§8.1)
