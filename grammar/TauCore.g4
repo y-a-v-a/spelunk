@@ -81,6 +81,7 @@ simpleType
   | F64
   | BOOL
   | STR
+  | LPAREN RPAREN  // unit type ()
   ;
 
 // ---------- Functions & tests ----------
@@ -134,9 +135,9 @@ guardStmt
   ;
 
 guardAction
-  : returnStmt
-  | assignStmt
-  | expr
+  : returnStmt    // ^expr
+  | assignStmt    // x! = ...
+  | expr          // includes panic! (panicExpr), function calls, etc.
   ;
 
 // r | Ok(_) -> action
@@ -242,6 +243,7 @@ literal
   | STRING
   | TRUE
   | FALSE
+  | LPAREN RPAREN  // unit value ()
   ;
 
 // ----------------------

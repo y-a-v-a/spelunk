@@ -36,18 +36,39 @@ Formatter ordering: `mod` (if present), all `use` (sorted), then `type`/`fn`/`te
 ### Modules and imports
 
 * At most one `mod` declaration per file; multiple `mod` declarations are a compile-time error.
-* `use` imports resolve names into the current file’s namespace.
+* `use` imports resolve names into the current file's namespace.
 * Shadowing:
   * Local bindings (variables, parameters) shadow imported names.
   * Later `use` statements do not shadow earlier ones; duplicate imports of the same item are allowed but redundant.
   * Importing two items with the same final name (e.g., `foo::A` and `bar::A`) is a compile error in v0 (no renames).
 * Any `use` that cannot be resolved is a compile-time error.
 
+### Visibility
+
+* All top-level declarations (`type`, `fn`, `test`) are public and visible to other modules in v0.
+* All fields in product types are public and accessible in v0.
+* No visibility modifiers (`pub`, `private`, etc.) exist in v0; all items are unconditionally public.
+* This simplifies the module system for the IR/reasoning layer use case.
+
+### Module resolution
+
+* Each `.tau` file is one module.
+* The `mod` declaration defines the module's name (e.g., `mod math` in file `math.tau`).
+* Module paths are relative to a project root (directory containing all source files).
+* Import resolution: `use foo::bar` resolves to:
+  1. Look for module `foo` (file `foo.tau` in project root)
+  2. Find declaration `bar` in that module
+  3. Import `bar` into current namespace
+* Nested module paths: `use a::b::c` resolves to `a/b.tau`, importing declaration `c` from module `b`.
+* No project manifest required in v0; all `.tau` files in the project root and subdirectories form the module tree.
+* Module names must match file/directory structure (e.g., module `a::b` must be in file `a/b.tau`).
+
 Static checks (semantic, not grammar):
 
 * Only one `mod` per file.
 * `use` targets must resolve; otherwise compile error.
 * Importing two items with the same final name is an error (no renames in v0); duplicate identical imports are allowed but redundant.
+* Circular module dependencies are forbidden; if module A imports from B (directly or transitively) and B imports from A (directly or transitively), this is a compile error.
 
 ---
 
@@ -81,7 +102,14 @@ Static checks (semantic, not grammar):
 
 ### 3.1 Built-ins
 
-`i32 i64 f32 f64 bool str` (`str` is immutable UTF-8 slice).
+`i32 i64 f32 f64 bool str ()` (`str` is immutable UTF-8 slice).
+
+**Unit type**
+
+* Type: `()` (unit type).
+* Single value: `()` (unit value).
+* Represents absence of meaningful data; used for functions and tests that perform side effects without returning a value.
+* Ownership: Copy (trivially copyable, zero-sized).
 
 ### 3.1.1 Numeric types & semantics
 
@@ -120,6 +148,29 @@ type Point = { x:f64, y:f64 }
 ```
 
 Generics: `TypeId<T, U, ...>`.
+
+**Generic instantiation**
+
+* Type parameters are specified in type position: `Result<i32,str>`.
+* Constructor syntax does not require type parameters; they are inferred from context:
+  ```tau
+  r:Result<i32,str> = Ok.(42)     # Ok's type is inferred as Result<i32,str>
+  r:Result<i32,str> = Err."fail"  # Err's type is inferred as Result<i32,str>
+  ```
+* The type annotation on the binding provides the context for inference.
+* In v0, all generic type parameters must be inferable from the binding type; there is no explicit type parameter syntax at construction sites.
+
+**Generic constraints**
+
+* v0 uses purely parametric generics: no constraints, bounds, or operations on type parameters.
+* Generic functions can only:
+  * Pass generic values through unchanged
+  * Construct and deconstruct generic types
+  * Return generic values
+* No operations (`+`, `==`, etc.) can be performed on generic type parameters.
+* Copy/Move semantics for generic types: A generic type `T` is Copy only if all its instantiations use Copy types; otherwise it's Move.
+  * For sum/product types with generic parameters, the type is Copy if all fields/variants are Copy.
+  * This is checked at each instantiation site.
 
 ### 3.3 Ownership model
 
@@ -195,7 +246,15 @@ test name =
 
 Conceptually `fn __test_name(): ()`.
 
-### 5.3 Line forms (statements)
+**Test execution model**
+
+* A test **passes** if it completes without panicking (returns `()`).
+* A test **fails** if it panics, either:
+  * Explicitly via `panic!`
+  * Via a failed `assert(cond)` (which behaves like `panic!` when `cond` is false)
+  * Via a runtime panic (overflow, division by zero for integers, etc.)
+
+### 5.3 Line forms
 
 1) Declaration: `x:i32 = 1`, `p:Point = Point.{ x:1.0, y:2.0 }`, mutable `count!:i32 = 0`.
 
@@ -230,6 +289,7 @@ Scrutinee evaluated once; arms must be exhaustive; first matching arm wins.
 
 * `expr` is evaluated exactly once; if it is Move-typed, the value is moved into the match.
 * Arms are tested top-to-bottom; first matching arm wins.
+* Each arm's action uses the same forms as guard actions: `^expr`, `panic!`, assignment, or expression.
 * After an arm executes, control continues with the next line unless the action returns or panics.
 * Patterns must be exhaustive over the scrutinee type.
 * Pattern bindings introduce new variables local to that arm; duplicate variable names within a single pattern are forbidden.
@@ -251,9 +311,11 @@ Static checks (semantic, not grammar):
   * `Ok.(x)` → `Ok(x)`
   * `Err."msg"` → `Err("msg")`
   * `Type.{ x:a, y:b }` record ctor
-* Calls: `f(a, b, c)` (args left-to-right).
+* Calls: `f(a, b, c)` (args evaluated and moved/consumed left-to-right).
 * Field access: `p.x`.
 * Operators (left-assoc, low→high): `||`, `&&`, `== != < <= > >=`, `+ -`, `* /`. Unary `+ - !`.
+  * `||` and `&&` short-circuit: `a || b` evaluates `b` only if `a` is false; `a && b` evaluates `b` only if `a` is true.
+  * For Move-typed operands in other operators, evaluation order is left-to-right (operands are consumed in order).
 
 ---
 
@@ -291,7 +353,7 @@ Tau-core adopts a normative formatter; formatted output is the canonical source 
 
 Rules:
 
-* 2-space indentation for statements inside `fn` / `test`.
+* 2-space indentation for lines inside `fn` / `test`.
 * One blank line between top-level declarations.
 * One space around binary operators and around `=`.
 * No trailing spaces, no tabs.
@@ -306,7 +368,8 @@ This means:
 
 * Well-formed tau-core source must be formatter-compliant.
 * The parser is permissive (looser whitespace and unsorted `use` are accepted); the formatter defines the canonical representation.
-* Tooling SHOULD provide a `--check-format` mode that fails when input is not in canonical form (including unsorted imports), keeping the grammar robust while CI enforces determinism.
+* Tooling MUST provide a `--check-format` mode that fails when input is not in canonical form (including unsorted imports), keeping the grammar robust while CI enforces determinism.
+* Non-canonical formatting is not a parse error, but MUST be rejected by `--check-format` and SHOULD be rejected by default in CI/build pipelines to maintain the deterministic structure guarantee.
 
 ---
 

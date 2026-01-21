@@ -5,84 +5,79 @@ Tasks extracted from REVIEW.md, ordered from simple/obvious to complex.
 ## Phase 1: Quick Documentation Fixes
 
 ### 1.1 Type System Definitions
-- [ ] Define unit type `()` in section 3.1 of spec (§3.3)
-  - Is it a built-in type?
-  - Can functions return `()`?
-  - What's the syntax for unit values?
+- [x] Define unit type `()` in section 3.1 of spec (§3.3)
+  - Is it a built-in type? **YES**
+  - Can functions return `()`? **YES**
+  - What's the syntax for unit values? **`()` for both type and value**
 
 ### 1.2 Grammar-Spec Alignment
-- [ ] Clarify guard action coverage for `panic!` (§1.1)
-  - Either add explicit `panicExpr` to `guardAction` grammar rule
-  - Or add spec comment explaining panic is reached via `expr` path
+- [x] Clarify guard action coverage for `panic!` (§1.1)
+  - Added grammar comment explaining panic is reached via `expr` path
 
-- [ ] Document relationship between match actions and guard actions (§1.2)
-  - Are they identical or is one a subset?
-  - Document any differences
+- [x] Document relationship between match actions and guard actions (§1.2)
+  - Documented that match actions use the same forms as guard actions
 
 ### 1.3 Expression Semantics Clarifications
-- [ ] Document short-circuit evaluation for `&&` and `||` (§6.1)
-  - Explicitly state whether they short-circuit
-  - Note impact on Move-typed values
+- [x] Document short-circuit evaluation for `&&` and `||` (§6.1)
+  - Explicitly stated they short-circuit
+  - Noted impact on Move-typed values
 
-- [ ] Clarify argument evaluation order (§6.2)
-  - Confirm "args left-to-right" applies to moves, not just side effects
+- [x] Clarify argument evaluation order (§6.2)
+  - Confirmed "args left-to-right" applies to moves
 
 - [ ] Verify operator associativity in grammar (§6.3)
   - Confirm star repetition correctly encodes left-associativity
   - Add verification test cases
 
 ### 1.4 Terminology Standardization
-- [ ] Standardize "line" vs "statement" vs "stmt" usage (§13.3)
-  - Choose primary term
-  - Update spec consistently
+- [x] Standardize "line" vs "statement" vs "stmt" usage (§13.3)
+  - Chose "line" as primary term
+  - Updated spec consistently
 
 ### 1.5 String Semantics Cleanup
-- [ ] Remove or clarify byte semantics note (§8.2)
-  - Note says "Length/indexing are defined on bytes"
-  - But v0 has no indexing operations
-  - Either remove or explain it's for future design consistency
+- [x] Remove or clarify byte semantics note (§8.2)
+  - Note already clarifies "v0 has no slicing/indexing ops; this affects future extensions"
+  - Kept as-is for future design consistency
 
 ### 1.6 Test Infrastructure Clarifications
-- [ ] Clarify test success/failure model (§9.2)
-  - Is a test that panics considered failed?
-  - Or is panic the expected test failure mechanism?
+- [x] Clarify test success/failure model (§9.2)
+  - Test passes if completes without panic
+  - Test fails if it panics
 
 ### 1.7 Formatter Specification
-- [ ] Change "SHOULD" to "MUST" for check-format (§10.2)
-  - Or explicitly make it optional
-  - Remove ambiguity
+- [x] Change "SHOULD" to "MUST" for check-format (§10.2)
+  - Changed to MUST
 
-- [ ] Clarify formatter enforcement policy (§10.1)
-  - Is non-canonical formatting a warning or error?
-  - Can compiler reject syntactically valid but non-canonical code?
+- [x] Clarify formatter enforcement policy (§10.1)
+  - Non-canonical formatting is not a parse error but MUST be rejected by --check-format
 
 ## Phase 2: Design Decisions & Documentation
 
 ### 2.1 Module System Specification
-- [ ] Document visibility model (§4.2)
-  - Either state "all items are public in v0"
-  - Or define public/private visibility rules
-  - Clarify field visibility for product types
+- [x] Document visibility model (§4.2)
+  - All items are public in v0
+  - All fields are public
+  - No visibility modifiers
 
-- [ ] Document module resolution rules (§4.1)
-  - How multi-file projects are organized
-  - What the root module is
-  - How `use other::foo` maps to file paths
-  - Whether there's a project manifest
+- [x] Document module resolution rules (§4.1)
+  - Each .tau file is one module
+  - Module paths map to file paths
+  - Project root contains all sources
+  - No project manifest required
 
-- [ ] Specify circular dependency handling (§4.3)
-  - Explicitly state whether circular imports are allowed or forbidden
+- [x] Specify circular dependency handling (§4.3)
+  - Circular dependencies are forbidden
+  - Compile error if detected
 
 ### 2.2 Generic Types Specification
-- [ ] Clarify generic type instantiation syntax (§12.3)
-  - Is it `Ok.(42)` or `Result::Ok.(42)` for generic constructors?
-  - Document constructor syntax for generic types
+- [x] Clarify generic type instantiation syntax (§12.3)
+  - Type parameters inferred from context: `Ok.(42)` is valid
+  - No explicit type parameter syntax at construction sites
 
-- [ ] Document generic constraints model (§3.2)
-  - Can generic functions perform operations on `T`?
-  - How are Copy/Move properties handled for generic types?
-  - Are there trait bounds or type classes?
-  - Or explicitly state if generics are purely parametric
+- [x] Document generic constraints model (§3.2)
+  - Purely parametric generics in v0
+  - No operations on type parameters
+  - Copy/Move determined at instantiation
 
 ### 2.3 Control Flow Specification
 - [ ] Clarify pattern variable scoping beyond match (§5.1)
